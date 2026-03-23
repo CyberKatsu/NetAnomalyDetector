@@ -1,0 +1,71 @@
+[build-system]
+requires = ["setuptools>=75.0", "wheel"]
+build-backend = "setuptools.backends._legacy:_Backend"
+
+[project]
+name = "net-anomaly-detector"
+version = "1.0.0"
+description = "Autoencoder-based network anomaly detection trained on CICIDS2017"
+requires-python = ">=3.11,<3.13"
+license = {text = "MIT"}
+authors = [{name = "Thomas"}]
+readme = "README.md"
+
+dependencies = [
+    # ── Web & API ──────────────────────────────────────────
+    "fastapi[standard]>=0.115.0,<1.0",
+    "uvicorn[standard]>=0.34.0",
+    "pydantic>=2.10,<3.0",
+    "python-multipart>=0.0.18",
+
+    # ── ML / Data Science ─────────────────────────────────
+    "tensorflow>=2.21.0,<2.22",
+    "scikit-learn>=1.6.0,<2.0",
+    "pandas>=2.2.0,<3.0",
+    "numpy>=1.26.0,<2.1",
+
+    # ── Experiment tracking ───────────────────────────────
+    "mlflow>=3.10.0,<4.0",
+
+    # ── Database ──────────────────────────────────────────
+    "sqlalchemy[asyncio]>=2.0.48,<2.1",
+    "asyncpg>=0.30.0",
+    "alembic>=1.14.0",
+
+    # ── Frontend ──────────────────────────────────────────
+    "reflex>=0.8.0,<0.9",
+
+    # ── Utilities ─────────────────────────────────────────
+    "joblib>=1.4.0",
+    "httpx>=0.28.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.25.0",
+    "pytest-cov>=6.0",
+    "ruff>=0.8.0",
+    "mypy>=1.14.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 99
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "UP"]
+
+[tool.mypy]
+python_version = "3.11"
+warn_return_any = true
+warn_unused_configs = true
