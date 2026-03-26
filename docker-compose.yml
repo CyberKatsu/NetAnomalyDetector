@@ -12,7 +12,7 @@ services:
       POSTGRES_PASSWORD: nad
       POSTGRES_DB: nad
     ports:
-      - "5432:5432"
+      - "${NAD_POSTGRES_HOST_PORT:-35432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -31,7 +31,7 @@ services:
       --backend-store-uri sqlite:///mlflow.db
       --default-artifact-root /mlflow/artifacts
     ports:
-      - "5001:5001"
+      - "${NAD_MLFLOW_HOST_PORT:-35001}:5001"
     volumes:
       - mlflow_data:/mlflow
 
@@ -44,7 +44,7 @@ services:
       NAD_DB_URL: "postgresql+asyncpg://nad:nad@postgres:5432/nad"
       NAD_MLFLOW_URI: "http://mlflow:5001"
     ports:
-      - "8000:8000"
+      - "${NAD_API_HOST_PORT:-38000}:8000"
     volumes:
       - ./models_store:/app/models_store
       - ./data:/app/data

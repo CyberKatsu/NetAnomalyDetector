@@ -177,6 +177,7 @@ docker compose up -d postgres mlflow
 ```
 
 This starts PostgreSQL (port 5432) and MLflow tracking server (port 5001).
+By default on the host these are mapped to ports 35432 and 35001 (override via `.env`).
 
 ### 3. Train the Autoencoder
 
@@ -203,10 +204,10 @@ This loads the saved autoencoder and scaler, computes reconstruction errors for 
 ### 5. Start the API
 
 ```bash
-uvicorn src.api.app:app --host 0.0.0.0 --port 8000
+uvicorn src.api.app:app --host 0.0.0.0 --port 38000
 ```
 
-Interactive docs at http://localhost:8000/docs.
+Interactive docs at http://localhost:38000/docs.
 
 ### 6. Start the Frontend
 
@@ -252,7 +253,7 @@ Tests cover:
 ### Example Request
 
 ```bash
-curl -X POST http://localhost:8000/api/v1/predict \
+curl -X POST http://localhost:38000/api/v1/predict \
   -H "Content-Type: application/json" \
   -d '{
     "features": {
@@ -284,14 +285,17 @@ All settings are in `src/config.py` and can be overridden via environment variab
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `NAD_DB_URL` | `postgresql+asyncpg://nad:nad@localhost:5432/nad` | Async database URL |
-| `NAD_MLFLOW_URI` | `http://localhost:5001` | MLflow tracking server |
+| `NAD_DB_URL` | `postgresql+asyncpg://nad:nad@localhost:35432/nad` | Async database URL |
+| `NAD_MLFLOW_URI` | `http://localhost:35001` | MLflow tracking server |
+| `NAD_POSTGRES_HOST_PORT` | `35432` | PostgreSQL host port (docker compose mapping) |
+| `NAD_MLFLOW_HOST_PORT` | `35001` | MLflow host port (docker compose mapping) |
+| `NAD_API_HOST_PORT` | `38000` | API host port (docker compose mapping) |
 | `NAD_ENCODING_DIM` | `16` | Autoencoder bottleneck size |
 | `NAD_AE_EPOCHS` | `50` | Autoencoder training epochs |
 | `NAD_CLF_EPOCHS` | `30` | Classifier training epochs |
 | `NAD_ANOMALY_PCTILE` | `95` | Threshold percentile |
 | `NAD_API_HOST` | `0.0.0.0` | API bind address |
-| `NAD_API_PORT` | `8000` | API port |
+| `NAD_API_PORT` | `38000` | API port |
 
 ---
 
