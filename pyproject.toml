@@ -22,7 +22,7 @@ dependencies = [
     "tensorflow>=2.21.0,<2.22",
     "scikit-learn>=1.6.0,<2.0",
     "pandas>=2.2.0,<3.0",
-    "numpy>=1.26.0,<2.1",
+    "numpy>=1.26.0,<2.5",
 
     # ── Experiment tracking ───────────────────────────────
     "mlflow>=3.10.0,<4.0",
