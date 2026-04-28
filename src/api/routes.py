@@ -10,9 +10,11 @@ import csv
 import io
 import json
 import logging
+import time
+from collections import defaultdict, deque
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Request, UploadFile, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,6 +26,14 @@ from src.api.schemas import (
     HealthResponse,
     PredictionResponse,
 )
+from src.config import (
+    API_KEY,
+    API_MAX_BATCH_RECORDS,
+    API_MAX_CSV_BYTES,
+    API_MAX_RECENT_LIMIT,
+    API_RATE_LIMIT_PER_MINUTE,
+    STORE_RAW_FEATURES,
+)
 from src.database.models import FlowRecord, get_session
 from src.serving.predictor import ModelBundle, predict_batch, predict_single
 
@@ -33,6 +43,7 @@ router = APIRouter(tags=["predictions"])
 
 # The model bundle is injected via the app's state at startup (see app.py).
 _bundle: ModelBundle | None = None
+_rate_limits: dict[str, deque[float]] = defaultdict(deque)
 
 
 def set_bundle(bundle: ModelBundle) -> None:
@@ -46,6 +57,40 @@ def get_bundle() -> ModelBundle:
     if _bundle is None:
         raise RuntimeError("Model bundle not loaded — is the server initialised?")
     return _bundle
+
+
+def require_api_key(x_api_key: Annotated[str | None, Header()] = None) -> None:
+    """Require clients to send the configured API key."""
+    if not x_api_key or x_api_key != API_KEY:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or missing API key.",
+        )
+
+
+def enforce_rate_limit(request: Request) -> None:
+    """Simple in-memory fixed-window rate limiter."""
+    client_ip = request.client.host if request.client else "unknown"
+    now = time.time()
+    window_start = now - 60
+    calls = _rate_limits[client_ip]
+
+    while calls and calls[0] < window_start:
+        calls.popleft()
+
+    if len(calls) >= API_RATE_LIMIT_PER_MINUTE:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Rate limit exceeded. Try again later.",
+        )
+    calls.append(now)
+
+
+def _serialise_features(features: dict[str, float]) -> str:
+    """Avoid storing raw input unless explicitly enabled."""
+    if STORE_RAW_FEATURES:
+        return json.dumps(features)
+    return "{}"
 
 
 # ── Health ────────────────────────────────────────────────────────────
@@ -67,12 +112,14 @@ async def predict(
     body: FlowFeatures,
     bundle: Annotated[ModelBundle, Depends(get_bundle)],
     session: Annotated[AsyncSession, Depends(get_session)],
+    _: Annotated[None, Depends(require_api_key)],
+    __: Annotated[None, Depends(enforce_rate_limit)],
 ):
     result = predict_single(bundle, body.features)
 
     # Persist to Postgres.
     record = FlowRecord(
-        raw_features=json.dumps(body.features),
+        raw_features=_serialise_features(body.features),
         anomaly_score=result.anomaly_score,
         is_anomalous=result.is_anomalous,
         predicted_category=result.predicted_category,
@@ -96,13 +143,20 @@ async def predict_batch_endpoint(
     body: BatchPredictionRequest,
     bundle: Annotated[ModelBundle, Depends(get_bundle)],
     session: Annotated[AsyncSession, Depends(get_session)],
+    _: Annotated[None, Depends(require_api_key)],
+    __: Annotated[None, Depends(enforce_rate_limit)],
 ):
+    if len(body.records) > API_MAX_BATCH_RECORDS:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"Batch too large. Max records is {API_MAX_BATCH_RECORDS}.",
+        )
     results = predict_batch(bundle, body.records)
 
     # Persist all records.
     for rec_features, res in zip(body.records, results):
         record = FlowRecord(
-            raw_features=json.dumps(rec_features),
+            raw_features=_serialise_features(rec_features),
             anomaly_score=res.anomaly_score,
             is_anomalous=res.is_anomalous,
             predicted_category=res.predicted_category,
@@ -134,9 +188,23 @@ async def predict_csv_upload(
     file: UploadFile = File(...),
     bundle: ModelBundle = Depends(get_bundle),
     session: AsyncSession = Depends(get_session),
+    _: None = Depends(require_api_key),
+    __: None = Depends(enforce_rate_limit),
 ):
     """Accept a CSV file where each row is a flow record."""
-    content = (await file.read()).decode("utf-8")
+    raw_content = await file.read()
+    if len(raw_content) > API_MAX_CSV_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"CSV file too large. Max bytes is {API_MAX_CSV_BYTES}.",
+        )
+    try:
+        content = raw_content.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="CSV must be UTF-8 encoded.",
+        ) from exc
     reader = csv.DictReader(io.StringIO(content))
     records = []
     for row in reader:
@@ -147,12 +215,17 @@ async def predict_csv_upload(
             except (ValueError, TypeError):
                 continue
         records.append(features)
+        if len(records) > API_MAX_BATCH_RECORDS:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=f"CSV has too many rows. Max rows is {API_MAX_BATCH_RECORDS}.",
+            )
 
     results = predict_batch(bundle, records)
 
     for rec_features, res in zip(records, results):
         record = FlowRecord(
-            raw_features=json.dumps(rec_features),
+            raw_features=_serialise_features(rec_features),
             anomaly_score=res.anomaly_score,
             is_anomalous=res.is_anomalous,
             predicted_category=res.predicted_category,
@@ -183,6 +256,8 @@ async def predict_csv_upload(
 async def dashboard_stats(
     bundle: Annotated[ModelBundle, Depends(get_bundle)],
     session: Annotated[AsyncSession, Depends(get_session)],
+    _: Annotated[None, Depends(require_api_key)],
+    __: Annotated[None, Depends(enforce_rate_limit)],
 ):
     """Aggregated statistics for the live dashboard."""
     total_q = await session.execute(select(func.count(FlowRecord.id)))
@@ -216,12 +291,15 @@ async def dashboard_stats(
 async def recent_records(
     session: Annotated[AsyncSession, Depends(get_session)],
     limit: int = 50,
+    _: Annotated[None, Depends(require_api_key)],
+    __: Annotated[None, Depends(enforce_rate_limit)],
 ):
     """Return the most recent flow records for the results table."""
+    safe_limit = max(1, min(limit, API_MAX_RECENT_LIMIT))
     q = await session.execute(
         select(FlowRecord)
         .order_by(FlowRecord.created_at.desc())
-        .limit(limit)
+        .limit(safe_limit)
     )
     rows = q.scalars().all()
     return [

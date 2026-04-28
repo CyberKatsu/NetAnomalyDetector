@@ -11,6 +11,7 @@ from sklearn.preprocessing import LabelEncoder, StandardScaler
 
 from src.api.app import create_app
 from src.api.routes import set_bundle
+from src.config import API_KEY
 from src.models.autoencoder import build_autoencoder
 from src.models.classifier import build_classifier
 from src.serving.predictor import ModelBundle
@@ -75,6 +76,7 @@ class TestPredictEndpoint:
         resp = client.post(
             "/api/v1/predict",
             json={"features": {"feat_0": 1.0, "feat_1": 2.0}},
+            headers={"X-API-Key": API_KEY},
         )
         assert resp.status_code == 200
         data = resp.json()
@@ -84,12 +86,24 @@ class TestPredictEndpoint:
         assert "confidence" in data
 
     def test_predict_empty_features(self, client: TestClient):
-        resp = client.post("/api/v1/predict", json={"features": {}})
+        resp = client.post(
+            "/api/v1/predict",
+            json={"features": {}},
+            headers={"X-API-Key": API_KEY},
+        )
         assert resp.status_code == 200
 
     def test_predict_invalid_body(self, client: TestClient):
-        resp = client.post("/api/v1/predict", json={"bad": "input"})
+        resp = client.post(
+            "/api/v1/predict",
+            json={"bad": "input"},
+            headers={"X-API-Key": API_KEY},
+        )
         assert resp.status_code == 422
+
+    def test_predict_rejects_missing_api_key(self, client: TestClient):
+        resp = client.post("/api/v1/predict", json={"features": {"feat_0": 1.0}})
+        assert resp.status_code == 401
 
 
 class TestBatchEndpoint:
@@ -98,6 +112,7 @@ class TestBatchEndpoint:
         resp = client.post(
             "/api/v1/predict/batch",
             json={"records": records},
+            headers={"X-API-Key": API_KEY},
         )
         assert resp.status_code == 200
         data = resp.json()

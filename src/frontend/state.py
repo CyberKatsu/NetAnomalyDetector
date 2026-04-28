@@ -7,10 +7,13 @@ Event handlers call the FastAPI backend via ``httpx``.
 
 from __future__ import annotations
 
+import os
+
 import httpx
 import reflex as rx
 
 API_BASE = "http://localhost:8000/api/v1"
+API_HEADERS = {"X-API-Key": os.getenv("NAD_API_KEY", "nad-dev-key")}
 
 
 class AppState(rx.State):
@@ -78,6 +81,7 @@ class AppState(rx.State):
                 resp = await client.post(
                     f"{API_BASE}/predict",
                     json={"features": features},
+                    headers=API_HEADERS,
                 )
                 resp.raise_for_status()
                 data = resp.json()
@@ -107,6 +111,7 @@ class AppState(rx.State):
                 resp = await client.post(
                     f"{API_BASE}/predict/csv",
                     files={"file": (file.filename or "upload.csv", content, "text/csv")},
+                    headers=API_HEADERS,
                 )
                 resp.raise_for_status()
                 data = resp.json()
@@ -126,7 +131,7 @@ class AppState(rx.State):
 
         try:
             async with httpx.AsyncClient(timeout=15) as client:
-                stats_resp = await client.get(f"{API_BASE}/dashboard/stats")
+                stats_resp = await client.get(f"{API_BASE}/dashboard/stats", headers=API_HEADERS)
                 stats_resp.raise_for_status()
                 stats = stats_resp.json()
                 self.total_records = stats["total_records"]
@@ -134,7 +139,7 @@ class AppState(rx.State):
                 self.current_threshold = stats["current_threshold"]
                 self.category_distribution = stats["category_distribution"]
 
-                recent_resp = await client.get(f"{API_BASE}/dashboard/recent")
+                recent_resp = await client.get(f"{API_BASE}/dashboard/recent", headers=API_HEADERS)
                 recent_resp.raise_for_status()
                 self.recent_records = recent_resp.json()
         except Exception:

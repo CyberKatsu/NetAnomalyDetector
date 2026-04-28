@@ -258,6 +258,7 @@ Tests cover:
 
 ```bash
 curl -X POST http://localhost:38000/api/v1/predict \
+  -H "X-API-Key: your-api-key" \
   -H "Content-Type: application/json" \
   -d '{
     "features": {
@@ -300,6 +301,12 @@ All settings are in `src/config.py` and can be overridden via environment variab
 | `NAD_ANOMALY_PCTILE` | `95` | Threshold percentile |
 | `NAD_API_HOST` | `0.0.0.0` | API bind address |
 | `NAD_API_PORT` | `38000` | API port |
+| `NAD_API_KEY` | `nad-dev-key` | Required API key for non-health endpoints |
+| `NAD_API_RATE_LIMIT_PER_MINUTE` | `120` | Per-client request cap in a 60s window |
+| `NAD_API_MAX_CSV_BYTES` | `2097152` | Maximum CSV upload size in bytes |
+| `NAD_API_MAX_BATCH_RECORDS` | `1000` | Maximum records for batch JSON/CSV predictions |
+| `NAD_API_MAX_RECENT_LIMIT` | `100` | Maximum `limit` value for `/dashboard/recent` |
+| `NAD_STORE_RAW_FEATURES` | `false` | Whether to persist submitted raw feature payloads |
 
 ---
 

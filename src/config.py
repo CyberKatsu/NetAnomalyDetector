@@ -79,6 +79,12 @@ MLFLOW_EXPERIMENT_NAME: str = "NetAnomalyDetector"
 # ── API ───────────────────────────────────────────────────────────────
 API_HOST: str = os.getenv("NAD_API_HOST", "0.0.0.0")
 API_PORT: int = int(os.getenv("NAD_API_PORT", "8000"))
+API_KEY: str = os.getenv("NAD_API_KEY", "nad-dev-key")
+API_RATE_LIMIT_PER_MINUTE: int = int(os.getenv("NAD_API_RATE_LIMIT_PER_MINUTE", "120"))
+API_MAX_CSV_BYTES: int = int(os.getenv("NAD_API_MAX_CSV_BYTES", str(2 * 1024 * 1024)))
+API_MAX_BATCH_RECORDS: int = int(os.getenv("NAD_API_MAX_BATCH_RECORDS", "1000"))
+API_MAX_RECENT_LIMIT: int = int(os.getenv("NAD_API_MAX_RECENT_LIMIT", "100"))
+STORE_RAW_FEATURES: bool = os.getenv("NAD_STORE_RAW_FEATURES", "false").lower() == "true"
 
 # ── Attack categories in CICIDS2017 ──────────────────────────────────
 # Mapping from raw label strings to human‑readable short names.
