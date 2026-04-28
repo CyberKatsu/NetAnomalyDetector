@@ -7,6 +7,10 @@ Autoencoder-based network anomaly detection trained on CICIDS2017, with a second
 ![FastAPI](https://img.shields.io/badge/fastapi-0.115+-green)
 ![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)
 
+## App Screenshot
+
+![NetAnomalyDetector app](assets/app-screenshot.png)
+
 ---
 
 ## Architecture
