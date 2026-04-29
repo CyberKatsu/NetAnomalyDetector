@@ -8,9 +8,9 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: nad
-      POSTGRES_PASSWORD: nad
-      POSTGRES_DB: nad
+      POSTGRES_USER: ${POSTGRES_USER:-nad}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-in-production}
+      POSTGRES_DB: ${POSTGRES_DB:-nad}
     ports:
       - "${NAD_POSTGRES_HOST_PORT:-35432}:5432"
     volumes:
@@ -41,13 +41,11 @@ services:
       context: .
       dockerfile: Dockerfile
     environment:
-      NAD_DB_URL: "postgresql+asyncpg://nad:nad@postgres:5432/nad"
+      NAD_DB_URL: "postgresql+asyncpg://${POSTGRES_USER:-nad}:${POSTGRES_PASSWORD:-change-me-in-production}@postgres:5432/${POSTGRES_DB:-nad}"
       NAD_MLFLOW_URI: "http://mlflow:5001"
+      NAD_API_KEY: ${NAD_API_KEY:-change-me-in-production}
     ports:
       - "${NAD_API_HOST_PORT:-38000}:8000"
-    volumes:
-      - ./models_store:/app/models_store
-      - ./data:/app/data
     depends_on:
       postgres:
         condition: service_healthy

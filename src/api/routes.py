@@ -14,7 +14,7 @@ import time
 from collections import defaultdict, deque
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Header, HTTPException, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, Request, UploadFile, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -289,10 +289,10 @@ async def dashboard_stats(
 
 @router.get("/dashboard/recent")
 async def recent_records(
-    session: Annotated[AsyncSession, Depends(get_session)],
-    limit: int = 50,
     _: Annotated[None, Depends(require_api_key)],
     __: Annotated[None, Depends(enforce_rate_limit)],
+    session: Annotated[AsyncSession, Depends(get_session)],
+    limit: Annotated[int, Query()] = 50,
 ):
     """Return the most recent flow records for the results table."""
     safe_limit = max(1, min(limit, API_MAX_RECENT_LIMIT))

@@ -165,7 +165,7 @@ NetAnomalyDetector/
 ### 1. Clone & Install
 
 ```bash
-git clone https://github.com/your-username/NetAnomalyDetector.git
+git clone https://github.com/CyberKatsu/NetAnomalyDetector.git
 cd NetAnomalyDetector
 
 python -m venv .venv
@@ -331,4 +331,4 @@ All settings are in `src/config.py` and can be overridden via environment variab
 
 ## License
 
-MIT
+GNU GPL v3.0
